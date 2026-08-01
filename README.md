@@ -1,1 +1,0 @@
-# Script-GUI-Esp-TP-e-NOCLIP

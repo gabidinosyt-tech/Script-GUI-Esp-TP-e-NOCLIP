@@ -1,0 +1,500 @@
+-- Script: GUI Completa - Teleporte + ESP + Noclip (Atravessar Paredes)
+-- T abre/fecha a GUI, botões ficam verdes quando ativos, cinza quando desativos
+-- Q NÃO abre mais a caixa de texto automaticamente
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
+
+-- Variáveis
+local espEnabled = false
+local noclipEnabled = false
+local billboards = {}
+local noclipConnection = nil
+
+-- ==========================================
+-- CRIAR GUI
+-- ==========================================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "TeleportGUI"
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+screenGui.ResetOnSpawn = false
+
+-- Frame principal
+local frame = Instance.new("Frame")
+frame.Name = "MainFrame"
+frame.Size = UDim2.new(0, 320, 0, 270)
+frame.Position = UDim2.new(0.5, -160, 0.3, -135)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
+frame.Active = true
+frame.Draggable = true
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
+
+-- Título
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Size = UDim2.new(1, -40, 0, 30)
+title.Position = UDim2.new(0, 10, 0, 10)
+title.BackgroundTransparency = 1
+title.Text = "Painel de Ferramentas"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 18
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = frame
+
+-- Botão fechar
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.Size = UDim2.new(0, 25, 0, 25)
+closeButton.Position = UDim2.new(1, -30, 0, 10)
+closeButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.Font = Enum.Font.SourceSansBold
+closeButton.TextSize = 14
+closeButton.Parent = frame
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 5)
+closeCorner.Parent = closeButton
+
+closeButton.MouseButton1Click:Connect(function()
+    frame.Visible = false
+end)
+
+-- ==========================================
+-- SEÇÃO TELEPORTE
+-- ==========================================
+local tpSection = Instance.new("TextLabel")
+tpSection.Size = UDim2.new(1, -20, 0, 20)
+tpSection.Position = UDim2.new(0, 10, 0, 45)
+tpSection.BackgroundTransparency = 1
+tpSection.Text = "🎯 Teleporte para Jogador"
+tpSection.TextColor3 = Color3.fromRGB(255, 255, 255)
+tpSection.Font = Enum.Font.SourceSansBold
+tpSection.TextSize = 14
+tpSection.TextXAlignment = Enum.TextXAlignment.Left
+tpSection.Parent = frame
+
+local label = Instance.new("TextLabel")
+label.Size = UDim2.new(1, -20, 0, 18)
+label.Position = UDim2.new(0, 10, 0, 65)
+label.BackgroundTransparency = 1
+label.Text = "Que usuário deseja teleportar?"
+label.TextColor3 = Color3.fromRGB(180, 180, 180)
+label.Font = Enum.Font.SourceSans
+label.TextSize = 12
+label.TextXAlignment = Enum.TextXAlignment.Left
+label.Parent = frame
+
+local textBox = Instance.new("TextBox")
+textBox.Name = "Nome do Jogador" -- <-- NOME MUDADO AQUI
+textBox.Size = UDim2.new(1, -20, 0, 32)
+textBox.Position = UDim2.new(0, 10, 0, 85)
+textBox.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+textBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+textBox.PlaceholderText = "Clique aqui para digitar o nome..."
+textBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
+textBox.Font = Enum.Font.SourceSans
+textBox.TextSize = 14
+textBox.ClearTextOnFocus = false
+textBox.Parent = frame
+
+local textBoxCorner = Instance.new("UICorner")
+textBoxCorner.CornerRadius = UDim.new(0, 5)
+textBoxCorner.Parent = textBox
+
+-- ==========================================
+-- SEÇÃO ESP
+-- ==========================================
+local espSection = Instance.new("TextLabel")
+espSection.Size = UDim2.new(1, -20, 0, 20)
+espSection.Position = UDim2.new(0, 10, 0, 125)
+espSection.BackgroundTransparency = 1
+espSection.Text = "👁️ ESP (Nome + @Conta + Distância)"
+espSection.TextColor3 = Color3.fromRGB(255, 255, 255)
+espSection.Font = Enum.Font.SourceSansBold
+espSection.TextSize = 14
+espSection.TextXAlignment = Enum.TextXAlignment.Left
+espSection.Parent = frame
+
+local espButton = Instance.new("TextButton")
+espButton.Name = "ESPButton"
+espButton.Size = UDim2.new(1, -20, 0, 35)
+espButton.Position = UDim2.new(0, 10, 0, 148)
+espButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100) -- Cinza
+espButton.Text = "ESP DESATIVADO"
+espButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+espButton.Font = Enum.Font.SourceSansBold
+espButton.TextSize = 14
+espButton.Parent = frame
+
+local espCorner = Instance.new("UICorner")
+espCorner.CornerRadius = UDim.new(0, 5)
+espCorner.Parent = espButton
+
+-- ==========================================
+-- SEÇÃO NOCLIP (ATRAVESSAR PAREDES)
+-- ==========================================
+local noclipSection = Instance.new("TextLabel")
+noclipSection.Size = UDim2.new(1, -20, 0, 20)
+noclipSection.Position = UDim2.new(0, 10, 0, 190)
+noclipSection.BackgroundTransparency = 1
+noclipSection.Text = "🚪 Atravessar Paredes (Noclip)"
+noclipSection.TextColor3 = Color3.fromRGB(255, 255, 255)
+noclipSection.Font = Enum.Font.SourceSansBold
+noclipSection.TextSize = 14
+noclipSection.TextXAlignment = Enum.TextXAlignment.Left
+noclipSection.Parent = frame
+
+local noclipButton = Instance.new("TextButton")
+noclipButton.Name = "NoclipButton"
+noclipButton.Size = UDim2.new(1, -20, 0, 35)
+noclipButton.Position = UDim2.new(0, 10, 0, 213)
+noclipButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100) -- Cinza
+noclipButton.Text = "NOCLIP DESATIVADO"
+noclipButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+noclipButton.Font = Enum.Font.SourceSansBold
+noclipButton.TextSize = 14
+noclipButton.Parent = frame
+
+local noclipCorner = Instance.new("UICorner")
+noclipCorner.CornerRadius = UDim.new(0, 5)
+noclipCorner.Parent = noclipButton
+
+-- ==========================================
+-- FUNÇÕES DE TELEPORTE
+-- ==========================================
+local function teleportar(nomeJogador)
+    local alvo = Players:FindFirstChild(nomeJogador)
+    
+    if not alvo then
+        for _, player in ipairs(Players:GetPlayers()) do
+            if string.find(string.lower(player.Name), string.lower(nomeJogador)) or string.find(string.lower(player.DisplayName), string.lower(nomeJogador)) then
+                alvo = player
+                break
+            end
+        end
+        
+        if not alvo then
+            print("[TP] Jogador não encontrado!")
+            return false
+        end
+    end
+    
+    if not alvo.Character or not alvo.Character:FindFirstChild("HumanoidRootPart") then
+        print("[TP] Jogador sem personagem!")
+        return false
+    end
+    
+    if not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        print("[TP] Você precisa estar vivo!")
+        return false
+    end
+    
+    local rootAlvo = alvo.Character.HumanoidRootPart
+    local meuRoot = LocalPlayer.Character.HumanoidRootPart
+    meuRoot.CFrame = rootAlvo.CFrame + Vector3.new(3, 0, 3)
+    
+    print("[TP] Teleportado para: " .. alvo.DisplayName .. " (@" .. alvo.Name .. ")")
+    return true
+end
+
+textBox.FocusLost:Connect(function(enterPressed)
+    if enterPressed then
+        local nome = textBox.Text
+        if nome ~= "" then
+            local sucesso = teleportar(nome)
+            if sucesso then
+                textBox.Text = ""
+            end
+        end
+    end
+end)
+
+-- ==========================================
+-- FUNÇÕES DE ESP
+-- ==========================================
+local function createBillboard(player, character)
+    local head = character:FindFirstChild("Head")
+    if not head then return end
+    
+    local existing = head:FindFirstChild("ContaESP")
+    if existing then existing:Destroy() end
+    
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ContaESP"
+    billboard.Size = UDim2.new(0, 200, 0, 75)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.MaxDistance = 1000
+    billboard.Parent = head
+    
+    -- DisplayName (em cima)
+    local displayLabel = Instance.new("TextLabel")
+    displayLabel.Size = UDim2.new(1, 0, 1/3, 0)
+    displayLabel.Position = UDim2.new(0, 0, 0, 0)
+    displayLabel.BackgroundTransparency = 1
+    displayLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    displayLabel.TextStrokeTransparency = 0
+    displayLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    displayLabel.Font = Enum.Font.SourceSansBold
+    displayLabel.TextSize = 16
+    displayLabel.Text = player.DisplayName
+    displayLabel.Parent = billboard
+    
+    -- @username (no meio)
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(1, 0, 1/3, 0)
+    nameLabel.Position = UDim2.new(0, 0, 1/3, 0)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    nameLabel.TextStrokeTransparency = 0
+    nameLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    nameLabel.Font = Enum.Font.SourceSansBold
+    nameLabel.TextSize = 16
+    nameLabel.Text = "@" .. player.Name
+    nameLabel.Parent = billboard
+    
+    -- Distância (embaixo)
+    local distanceLabel = Instance.new("TextLabel")
+    distanceLabel.Size = UDim2.new(1, 0, 1/3, 0)
+    distanceLabel.Position = UDim2.new(0, 0, 2/3, 0)
+    distanceLabel.BackgroundTransparency = 1
+    distanceLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    distanceLabel.TextStrokeTransparency = 0
+    distanceLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    distanceLabel.Font = Enum.Font.SourceSansBold
+    distanceLabel.TextSize = 16
+    distanceLabel.Parent = billboard
+    
+    table.insert(billboards, {
+        billboard = billboard,
+        distanceLabel = distanceLabel,
+        player = player,
+        head = head
+    })
+end
+
+local function clearAllESP()
+    for _, data in ipairs(billboards) do
+        if data.billboard and data.billboard.Parent then
+            data.billboard:Destroy()
+        end
+    end
+    billboards = {}
+end
+
+local function scanAllESP()
+    clearAllESP()
+    if not espEnabled then return end
+    
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            createBillboard(player, player.Character)
+        end
+    end
+end
+
+-- ==========================================
+-- FUNÇÕES DE NOCLIP
+-- ==========================================
+local function enableNoclip()
+    if noclipConnection then return end
+    
+    noclipConnection = RunService.Stepped:Connect(function()
+        if LocalPlayer.Character then
+            for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide == true then
+                    part.CanCollide = false
+                end
+            end
+        end
+    end)
+    
+    print("[Noclip] ATIVADO - Atravessando paredes!")
+end
+
+local function disableNoclip()
+    if noclipConnection then
+        noclipConnection:Disconnect()
+        noclipConnection = nil
+    end
+    
+    if LocalPlayer.Character then
+        for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = true
+            end
+        end
+    end
+    
+    print("[Noclip] DESATIVADO - Colisão restaurada!")
+end
+
+-- ==========================================
+-- ATUALIZAR BOTÕES
+-- ==========================================
+local function updateESPButton()
+    if espEnabled then
+        espButton.BackgroundColor3 = Color3.fromRGB(50, 180, 50) -- Verde
+        espButton.Text = "ESP ATIVADO"
+    else
+        espButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100) -- Cinza
+        espButton.Text = "ESP DESATIVADO"
+    end
+end
+
+local function updateNoclipButton()
+    if noclipEnabled then
+        noclipButton.BackgroundColor3 = Color3.fromRGB(50, 180, 50) -- Verde
+        noclipButton.Text = "NOCLIP ATIVADO"
+    else
+        noclipButton.BackgroundColor3 = Color3.fromRGB(100, 100, 100) -- Cinza
+        noclipButton.Text = "NOCLIP DESATIVADO"
+    end
+end
+
+-- ==========================================
+-- CLIQUES NOS BOTÕES
+-- ==========================================
+-- Botão ESP
+espButton.MouseButton1Click:Connect(function()
+    espEnabled = not espEnabled
+    
+    if espEnabled then
+        print("[ESP] ATIVADO")
+        scanAllESP()
+    else
+        print("[ESP] DESATIVADO")
+        clearAllESP()
+    end
+    
+    updateESPButton()
+end)
+
+-- Botão Noclip
+noclipButton.MouseButton1Click:Connect(function()
+    noclipEnabled = not noclipEnabled
+    
+    if noclipEnabled then
+        enableNoclip()
+    else
+        disableNoclip()
+    end
+    
+    updateNoclipButton()
+end)
+
+-- ==========================================
+-- LOOPS DE ATUALIZAÇÃO
+-- ==========================================
+-- Atualizar distâncias do ESP
+RunService.RenderStepped:Connect(function()
+    if not espEnabled then return end
+    if not LocalPlayer.Character then return end
+    
+    local playerRoot = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not playerRoot then return end
+    
+    local playerPos = playerRoot.Position
+    
+    for _, data in ipairs(billboards) do
+        if data.head and data.head.Parent and data.distanceLabel and data.distanceLabel.Parent then
+            local distance = (data.head.Position - playerPos).Magnitude
+            data.distanceLabel.Text = string.format("%.1f studs", distance)
+        end
+    end
+end)
+
+-- ==========================================
+-- EVENTOS DE JOGADORES
+-- ==========================================
+Players.PlayerAdded:Connect(function(player)
+    if espEnabled then
+        player.CharacterAdded:Connect(function(character)
+            if espEnabled then
+                task.wait(0.1)
+                createBillboard(player, character)
+            end
+        end)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    local toRemove = {}
+    for i, data in ipairs(billboards) do
+        if data.player == player then
+            table.insert(toRemove, i)
+            if data.billboard and data.billboard.Parent then
+                data.billboard:Destroy()
+            end
+        end
+    end
+    for i = #toRemove, 1, -1 do
+        table.remove(billboards, toRemove[i])
+    end
+end)
+
+-- Manter após respawn
+LocalPlayer.CharacterAdded:Connect(function(character)
+    if espEnabled then
+        task.wait(0.5)
+        scanAllESP()
+    end
+    
+    if noclipEnabled then
+        task.wait(0.1)
+        if not noclipConnection then
+            enableNoclip()
+        end
+    end
+end)
+
+-- ==========================================
+-- ATALHOS DE TECLADO
+-- ==========================================
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if input.KeyCode == Enum.KeyCode.Q then
+        -- Q = Abre/Fecha GUI (NÃO foca na textbox automaticamente)
+        frame.Visible = not frame.Visible
+    elseif input.KeyCode == Enum.KeyCode.F then
+        -- F = Ativa/Desativa ESP rápido
+        espEnabled = not espEnabled
+        
+        if espEnabled then
+            scanAllESP()
+        else
+            clearAllESP()
+        end
+        
+        updateESPButton()
+    elseif input.KeyCode == Enum.KeyCode.E then
+        -- E = Ativa/Desativa Noclip rápido
+        noclipEnabled = not noclipEnabled
+        
+        if noclipEnabled then
+            enableNoclip()
+        else
+            disableNoclip()
+        end
+        
+        updateNoclipButton()
+    end
+end)
+
+print("[GUI Completa] Carregada com sucesso!")
+print("Q = Abrir/Fechar painel (sem focar no texto)")
+print("F = Ativar/Desativar ESP rápido")
+print("E = Ativar/Desativar Noclip rápido")
+print("🟢 Verde = ATIVADO | ⚫ Cinza = DESATIVADO")
